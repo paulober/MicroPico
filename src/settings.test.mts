@@ -98,6 +98,39 @@ describe("Settings.getCustomVidPidPairs", () => {
   });
 });
 
+describe("Settings.getSyncFileTypes", () => {
+  beforeEach(() => {
+    __resetConfig();
+  });
+
+  test("returns [] when syncAllFileTypes is enabled", () => {
+    __setConfig("micropico", {
+      syncAllFileTypes: true,
+      syncFileTypes: ["py", ""],
+    });
+    assert.deepEqual(makeSettings().getSyncFileTypes(), []);
+  });
+
+  test("returns [] when nothing is configured", () => {
+    assert.deepEqual(makeSettings().getSyncFileTypes(), []);
+  });
+
+  test("keeps an empty entry for files without an extension", () => {
+    __setConfig("micropico", { syncFileTypes: ["py", "txt", ""] });
+    assert.deepEqual(makeSettings().getSyncFileTypes(), ["py", "txt", ""]);
+  });
+
+  test("a lone dot also means files without an extension", () => {
+    __setConfig("micropico", { syncFileTypes: ["py", "."] });
+    assert.deepEqual(makeSettings().getSyncFileTypes(), ["py", ""]);
+  });
+
+  test("trims entries and drops duplicates", () => {
+    __setConfig("micropico", { syncFileTypes: [" py ", "py", ".json"] });
+    assert.deepEqual(makeSettings().getSyncFileTypes(), ["py", ".json"]);
+  });
+});
+
 // With the board filesystem mounted the window is a multi-root workspace, and
 // settings read without a folder ignore the project's .vscode/settings.json.
 describe("project folder (#361)", () => {
