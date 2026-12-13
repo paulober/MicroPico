@@ -10,6 +10,12 @@ All notable changes to the "MicroPico" extension will be documented in this file
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+- An empty entry in `micropico.syncFileTypes` now also uploads files without an extension (#271)
+
 ## [4.6.2] - 2026-11-23
 
 ### Added

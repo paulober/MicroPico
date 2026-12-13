@@ -14,6 +14,7 @@ import {
 import { dirname, join, relative } from "path";
 import { PicoMpyCom, type VidPidPair } from "@paulober/pico-mpy-com";
 import { searchFile } from "./osHelper.mjs";
+import { normalizeSyncFileTypes } from "./utils/syncFileTypes.mjs";
 import Logger from "./logger.mjs";
 
 const logger = new Logger("Settings");
@@ -301,13 +302,19 @@ export default class Settings {
    * If syncAllFileTypes is false and syncFileTypes is undefined, an
    * empty array is returned => do sync all file types.
    *
+   * An empty entry (`""`, or `"."`) in the configured list is kept as
+   * `""` and means files without an extension should be synced too.
+   *
    * @returns the file types to sync. If syncAllFileTypes is true, an
-   * empty array is returned. Otherwise the syncFileTypes array is returned.
+   * empty array is returned. Otherwise the normalized syncFileTypes
+   * array is returned.
    */
   public getSyncFileTypes(): string[] {
     return this.getBoolean(SettingsKey.syncAllFileTypes)
       ? []
-      : (this.getArray(SettingsKey.syncFileTypes) ?? []);
+      : normalizeSyncFileTypes(
+          this.getArray(SettingsKey.syncFileTypes) ?? [],
+        );
   }
 
   public getIngoredSyncItems(): string[] {
