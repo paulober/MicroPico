@@ -4,7 +4,9 @@ import {
   getProjectPath,
   getStubsPathForVersion,
   getStubsPathForVersionPosix,
+  isSettingsStubsPath,
   recommendedExtensions,
+  settingsStubsExtraPaths,
   settingsStubsPathForVersion,
   shouldRecommendExtensions,
 } from "./api.mjs";
@@ -214,8 +216,10 @@ export default class Stubs {
       [stubsPath]
     );
     settings["python.analysis.extraPaths"] = _.union(
-      settings["python.analysis.extraPaths"] || [],
-      [stubsPath]
+      (settings["python.analysis.extraPaths"] || []).flatMap(path =>
+        isSettingsStubsPath(path) ? settingsStubsExtraPaths(path) : [path]
+      ),
+      settingsStubsExtraPaths(stubsPath)
     );
 
     await writeJsonFile(settingsFilePath, settings);

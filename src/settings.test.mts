@@ -1,8 +1,15 @@
 import { describe, test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Uri } from "vscode";
 import {
   __changeConfig,
   __getConfigScopes,
@@ -12,11 +19,109 @@ import {
 } from "./test-support/vscodeStub.mjs";
 import Settings from "./settings.mjs";
 import { getProjectWorkspaceFolder } from "./api.mjs";
+import Stubs, { installIncludedStubs } from "./stubs.mjs";
 
 function makeSettings(): Settings {
   // Settings only stores the Memento; getCustomVidPidPairs never touches it.
   return new Settings({} as never);
 }
+
+describe("project stub search paths", () => {
+  const extraPaths = "python.analysis.extraPaths";
+  const included = "~/.micropico-stubs/included";
+  const includedHome = "${userHome}/.micropico-stubs/included";
+  const version = "micropython-rp2-rpi_pico-stubs==1.26.0";
+  const selected = `~/.micropico-stubs/${version}`;
+  const selectedHome = `\${userHome}/.micropico-stubs/${version}`;
+
+  beforeEach(() => {
+    __resetConfig();
+  });
+
+  test("initializes a new project with the bundled stubs for Pylance and Mypy", async t => {
+    const dir = mkdtempSync(join(tmpdir(), "micropico-"));
+    t.after(() => rmSync(dir, { recursive: true }));
+
+    await new Stubs({} as Uri).addToWorkspace(dir);
+
+    const config = JSON.parse(
+      readFileSync(join(dir, ".vscode", "settings.json"), "utf8"),
+    ) as Record<string, unknown>;
+    assert.deepEqual(config["python.analysis.typeshedPaths"], [included]);
+    assert.deepEqual(config[extraPaths], [included, includedHome]);
+  });
+
+  test("reinitializes legacy extra paths without duplicating entries or dropping custom paths", async t => {
+    const dir = mkdtempSync(join(tmpdir(), "micropico-"));
+    t.after(() => rmSync(dir, { recursive: true }));
+    mkdirSync(join(dir, ".vscode"));
+    const configFile = join(dir, ".vscode", "settings.json");
+    writeFileSync(
+      configFile,
+      JSON.stringify({ [extraPaths]: ["./lib", selected, included] }),
+    );
+    const stubs = new Stubs({} as Uri);
+
+    await stubs.addToWorkspace(dir);
+    await stubs.addToWorkspace(dir);
+
+    const config = JSON.parse(readFileSync(configFile, "utf8")) as Record<
+      string,
+      unknown
+    >;
+    assert.deepEqual(config[extraPaths], [
+      "./lib",
+      selected,
+      selectedHome,
+      included,
+      includedHome,
+    ]);
+  });
+
+  test("replaces old stub path spellings when switching versions", async () => {
+    __setConfig("python.analysis", {
+      typeshedPaths: ["./types", "./Pico-W-Stub", included],
+      extraPaths: [
+        "./lib",
+        "./Pico-W-Stub",
+        included,
+        includedHome,
+        "~/.micropico-stubs-local",
+        "${userHome}/.micropico-stubs-local",
+      ],
+    });
+    const settings = makeSettings();
+
+    assert.equal(await settings.updateStubsPath(selected), true);
+    settings.reloadPython();
+    assert.deepEqual(settings.getArrayPython("typeshedPaths"), [
+      "./types",
+      selected,
+    ]);
+    assert.deepEqual(settings.getArrayPython("extraPaths"), [
+      "./lib",
+      "~/.micropico-stubs-local",
+      "${userHome}/.micropico-stubs-local",
+      selected,
+      selectedHome,
+    ]);
+    assert.equal(settings.getSelectedStubsVersion(), version);
+
+    await installIncludedStubs(settings);
+    settings.reloadPython();
+    assert.deepEqual(settings.getArrayPython("typeshedPaths"), [
+      "./types",
+      included,
+    ]);
+    assert.deepEqual(settings.getArrayPython("extraPaths"), [
+      "./lib",
+      "~/.micropico-stubs-local",
+      "${userHome}/.micropico-stubs-local",
+      included,
+      includedHome,
+    ]);
+  });
+});
 
 describe("Settings.update", () => {
   beforeEach(() => {

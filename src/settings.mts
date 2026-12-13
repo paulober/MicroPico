@@ -9,7 +9,9 @@ import {
   extName,
   getProjectPath,
   getProjectWorkspaceFolder,
+  isSettingsStubsPath,
   settingsStubsBasePath,
+  settingsStubsExtraPaths,
 } from "./api.mjs";
 import { dirname, join, relative } from "path";
 import { PicoMpyCom, type VidPidPair } from "@paulober/pico-mpy-com";
@@ -325,21 +327,16 @@ export default class Settings {
       return false;
     }
 
-    // Remove paths starting with '~/.micropico-stubs'
     const filteredTypeshedPaths = typeshedPaths.filter(
-      path =>
-        !path.startsWith(settingsStubsBasePath()) &&
-        !path.includes("Pico-W-Stub"),
+      path => !isSettingsStubsPath(path) && !path.includes("Pico-W-Stub"),
     );
     const filteredExtraPaths = extraPaths.filter(
-      path =>
-        !path.startsWith(settingsStubsBasePath()) &&
-        !path.includes("Pico-W-Stub"),
+      path => !isSettingsStubsPath(path) && !path.includes("Pico-W-Stub"),
     );
 
     // Add newStubs to both arrays
     filteredTypeshedPaths.push(newStubs);
-    filteredExtraPaths.push(newStubs);
+    filteredExtraPaths.push(...settingsStubsExtraPaths(newStubs));
 
     // Update the settings with the modified arrays
     await this.updatePython("typeshedPaths", filteredTypeshedPaths);
