@@ -90,8 +90,19 @@ export function getIncludedStubsPath(): string {
   return join(getStubsBasePath(), "included");
 }
 
-export function settingsStubsBasePath(): string {
-  return joinPosix("~", ".micropico-stubs");
+export function settingsStubsBasePath(home = "~"): string {
+  return joinPosix(home, ".micropico-stubs");
+}
+
+export function isSettingsStubsPath(path: string): boolean {
+  return (
+    path.startsWith(`${settingsStubsBasePath()}/`) ||
+    path.startsWith(`${settingsStubsBasePath("${userHome}")}/`)
+  );
+}
+
+export function settingsStubsExtraPaths(path: string): string[] {
+  return [path, path.replace(/^~\//, "${userHome}/")];
 }
 
 export function getStubsPathForVersion(version: string): string {
